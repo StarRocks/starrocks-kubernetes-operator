@@ -267,8 +267,8 @@ spec:
       {{- end }}
       storageSize: "{{ .Values.starrocksFESpec.storageSpec.logStorageSize }}"
       mountPath: {{ template "starrockscluster.fe.log.path" . }}
-      {{- if .Values.starrocksFESpec.storageSpec.volumeAttributesClassName }}
-      volumeAttributesClassName: {{ .Values.starrocksFESpec.storageSpec.volumeAttributesClassName }}
+      {{- if .Values.starrocksFESpec.storageSpec.logVolumeAttributesClassName }}
+      volumeAttributesClassName: {{ .Values.starrocksFESpec.storageSpec.logVolumeAttributesClassName }}
       {{- end }}
     {{- end }}
     {{- if .Values.starrocksFESpec.emptyDirs }}
@@ -586,8 +586,8 @@ spec:
       {{- end }}
       storageSize: "{{ .Values.starrocksBeSpec.storageSpec.logStorageSize }}"
       mountPath: {{template "starrockscluster.be.log.path" . }}
-      {{- if .Values.starrocksBeSpec.storageSpec.volumeAttributesClassName }}
-      volumeAttributesClassName: {{ .Values.starrocksBeSpec.storageSpec.volumeAttributesClassName }}
+      {{- if .Values.starrocksBeSpec.storageSpec.logVolumeAttributesClassName }}
+      volumeAttributesClassName: {{ .Values.starrocksBeSpec.storageSpec.logVolumeAttributesClassName }}
       {{- end }}
     - name: {{ .Values.starrocksBeSpec.storageSpec.name }}{{template "starrockscluster.be.spill.suffix" . }}
       {{- if .Values.starrocksBeSpec.storageSpec.spillStorageClassName }}
@@ -597,8 +597,8 @@ spec:
       {{- end }}
       storageSize: "{{ .Values.starrocksBeSpec.storageSpec.spillStorageSize}}"
       mountPath: {{template "starrockscluster.be.spill.path" . }}
-      {{- if .Values.starrocksBeSpec.storageSpec.volumeAttributesClassName }}
-      volumeAttributesClassName: {{ .Values.starrocksBeSpec.storageSpec.volumeAttributesClassName }}
+      {{- if .Values.starrocksBeSpec.storageSpec.spillVolumeAttributesClassName }}
+      volumeAttributesClassName: {{ .Values.starrocksBeSpec.storageSpec.spillVolumeAttributesClassName }}
       {{- end }}
     {{- end }}
     {{- if .Values.starrocksBeSpec.emptyDirs }}
@@ -924,8 +924,8 @@ spec:
       {{- end }}
       storageSize: "{{ .Values.starrocksCnSpec.storageSpec.logStorageSize }}"
       mountPath: {{template "starrockscluster.cn.log.path" . }}
-      {{- if .Values.starrocksCnSpec.storageSpec.volumeAttributesClassName }}
-      volumeAttributesClassName: {{ .Values.starrocksCnSpec.storageSpec.volumeAttributesClassName }}
+      {{- if .Values.starrocksCnSpec.storageSpec.logVolumeAttributesClassName }}
+      volumeAttributesClassName: {{ .Values.starrocksCnSpec.storageSpec.logVolumeAttributesClassName }}
       {{- end }}
     - name: {{ .Values.starrocksCnSpec.storageSpec.name }}{{template "starrockscluster.cn.spill.suffix" . }}
       {{- if .Values.starrocksCnSpec.storageSpec.spillStorageClassName }}
@@ -935,8 +935,8 @@ spec:
       {{- end }}
       storageSize: "{{ .Values.starrocksCnSpec.storageSpec.spillStorageSize}}"
       mountPath: {{template "starrockscluster.cn.spill.path" . }}
-      {{- if .Values.starrocksCnSpec.storageSpec.volumeAttributesClassName }}
-      volumeAttributesClassName: {{ .Values.starrocksCnSpec.storageSpec.volumeAttributesClassName }}
+      {{- if .Values.starrocksCnSpec.storageSpec.spillVolumeAttributesClassName }}
+      volumeAttributesClassName: {{ .Values.starrocksCnSpec.storageSpec.spillVolumeAttributesClassName }}
       {{- end }}
     {{- end }}
     {{- if .Values.starrocksCnSpec.emptyDirs }}

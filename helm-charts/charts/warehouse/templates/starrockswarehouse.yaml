@@ -144,8 +144,8 @@ spec:
       storageSize: {{ .Values.spec.storageSpec.logStorageSize }}
       {{- end }}
       mountPath: {{template "starrockscluster.cn.log.path" . }}
-      {{- if .Values.spec.storageSpec.volumeAttributesClassName }}
-      volumeAttributesClassName: {{ .Values.spec.storageSpec.volumeAttributesClassName }}
+      {{- if .Values.spec.storageSpec.logVolumeAttributesClassName }}
+      volumeAttributesClassName: {{ .Values.spec.storageSpec.logVolumeAttributesClassName }}
       {{- end }}
     {{- end }}
     {{- end }}

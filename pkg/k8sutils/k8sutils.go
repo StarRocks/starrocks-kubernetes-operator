@@ -33,6 +33,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/discovery"
 	"k8s.io/client-go/rest"
@@ -398,53 +399,65 @@ func DeleteAutoscaler(ctx context.Context, k8sClient client.Client, namespace, n
 	return k8sClient.Delete(ctx, hpaObject)
 }
 
-// PatchPVCVolumeAttributesClass patches the volumeAttributesClassName on PVCs owned by a StatefulSet.
-// Since k8s API v0.26.1 does not include the VolumeAttributesClassName field in the PVC Go struct,
-// this uses an unstructured merge patch to set the field directly on the API server (requires k8s 1.31+).
+// PatchPVCVolumeAttributesClass sets spec.volumeAttributesClassName on the PVCs a StatefulSet created from
+// its volumeClaimTemplates. The vendored k8s.io/api has no such field on PersistentVolumeClaimSpec, so the
+// PVCs are read as unstructured objects and changed with a merge patch. The API server accepts the field change
+// only on a bound claim, so an unbound claim waits for a later reconcile. A PVC that already has the class is
+// left alone, so a reconcile without changes sends no requests to the API server.
 func PatchPVCVolumeAttributesClass(ctx context.Context, k8sClient client.Client,
-	namespace string, stsName string, storageVolumes []srapi.StorageVolume) error {
-	logger := logr.FromContextOrDiscard(ctx)
-
-	// Build a map of volume name -> volumeAttributesClassName for volumes that have it set
-	vacByVolume := make(map[string]string)
+	sts *appsv1.StatefulSet, storageVolumes []srapi.StorageVolume) error {
+	classByClaimPrefix := make(map[string]string)
 	for _, sv := range storageVolumes {
 		if sv.VolumeAttributesClassName != nil && *sv.VolumeAttributesClassName != "" {
-			vacByVolume[sv.Name] = *sv.VolumeAttributesClassName
+			classByClaimPrefix[sv.Name+"-"+sts.Name+"-"] = *sv.VolumeAttributesClassName
 		}
 	}
-	if len(vacByVolume) == 0 {
+	if len(classByClaimPrefix) == 0 {
 		return nil
 	}
 
-	// List PVCs with the OwnerReference label matching the StatefulSet name
-	var pvcList corev1.PersistentVolumeClaimList
-	if err := k8sClient.List(ctx, &pvcList,
-		client.InNamespace(namespace),
-	); err != nil {
+	pvcList := &unstructured.UnstructuredList{}
+	pvcList.SetGroupVersionKind(corev1.SchemeGroupVersion.WithKind("PersistentVolumeClaimList"))
+	listOptions := []client.ListOption{client.InNamespace(sts.Namespace)}
+	if sts.Spec.Selector != nil {
+		listOptions = append(listOptions, client.MatchingLabels(sts.Spec.Selector.MatchLabels))
+	}
+	if err := k8sClient.List(ctx, pvcList, listOptions...); err != nil {
 		return err
 	}
 
+	logger := logr.FromContextOrDiscard(ctx)
 	for i := range pvcList.Items {
 		pvc := &pvcList.Items[i]
-		// StatefulSet PVC names follow the pattern: {volumeClaimTemplateName}-{stsName}-{ordinal}
-		for volName, vac := range vacByVolume {
-			prefix := volName + "-" + stsName + "-"
-			if !strings.HasPrefix(pvc.Name, prefix) {
-				continue
-			}
-			patch := []byte(fmt.Sprintf(
-				`{"spec":{"volumeAttributesClassName":"%s"}}`, vac))
-			if err := k8sClient.Patch(ctx, pvc,
-				client.RawPatch(types.MergePatchType, patch)); err != nil {
-				logger.Error(err, "failed to patch PVC volumeAttributesClassName",
-					"pvc", pvc.Name, "volumeAttributesClassName", vac)
-				return err
-			}
-			logger.Info("patched PVC volumeAttributesClassName",
-				"pvc", pvc.Name, "volumeAttributesClassName", vac)
+		class, ok := volumeAttributesClassForClaim(pvc.GetName(), classByClaimPrefix)
+		if !ok {
+			continue
 		}
+		phase, _, _ := unstructured.NestedString(pvc.Object, "status", "phase")
+		current, _, _ := unstructured.NestedString(pvc.Object, "spec", "volumeAttributesClassName")
+		if phase != string(corev1.ClaimBound) || current == class {
+			continue
+		}
+		patch, err := json.Marshal(map[string]any{"spec": map[string]string{"volumeAttributesClassName": class}})
+		if err != nil {
+			return err
+		}
+		if err := k8sClient.Patch(ctx, pvc, client.RawPatch(types.MergePatchType, patch)); err != nil {
+			return fmt.Errorf("set volumeAttributesClassName %q on PVC %s: %w", class, pvc.GetName(), err)
+		}
+		logger.Info("set PVC volumeAttributesClassName", "pvc", pvc.GetName(), "volumeAttributesClassName", class)
 	}
 	return nil
+}
+
+func volumeAttributesClassForClaim(claimName string, classByClaimPrefix map[string]string) (string, bool) {
+	for prefix, class := range classByClaimPrefix {
+		ordinal, found := strings.CutPrefix(claimName, prefix)
+		if found && ordinal != "" && strings.Trim(ordinal, "0123456789") == "" {
+			return class, true
+		}
+	}
+	return "", false
 }
 
 func PodIsReady(status *corev1.PodStatus) bool {

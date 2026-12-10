@@ -193,9 +193,9 @@ func (cc *CnController) SyncCnSpec(ctx context.Context, object object.StarRocksO
 		return err
 	}
 
-	if err = k8sutils.PatchPVCVolumeAttributesClass(ctx, cc.k8sClient,
-		object.Namespace, expectSTS.Name, cnSpec.StorageVolumes); err != nil {
-		logger.Error(err, "patch PVC volumeAttributesClassName failed")
+	if err = k8sutils.PatchPVCVolumeAttributesClass(ctx, cc.k8sClient, &expectSTS, cnSpec.StorageVolumes); err != nil {
+		logger.Error(err, "set PVC volumeAttributesClassName failed")
+		return err
 	}
 
 	// build and deploy service
