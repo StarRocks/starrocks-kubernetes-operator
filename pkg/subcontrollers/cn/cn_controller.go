@@ -226,8 +226,7 @@ func (cc *CnController) SyncCnSpec(ctx context.Context, object object.StarRocksO
 	}
 
 	if err = k8sutils.PatchPVCVolumeAttributesClass(ctx, cc.k8sClient, &expectSTS, cnSpec.StorageVolumes); err != nil {
-		logger.Error(err, "set PVC volumeAttributesClassName failed")
-		return err
+		logger.Error(err, "set PVC volumeAttributesClassName failed, retrying on the next reconcile")
 	}
 
 	// only take effect for shared-data mode

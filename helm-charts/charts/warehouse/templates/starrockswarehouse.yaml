@@ -133,7 +133,7 @@ spec:
       {{- end }}
       mountPath: {{template "starrockscluster.cn.data.path" . }}
       {{- if .Values.spec.storageSpec.volumeAttributesClassName }}
-      volumeAttributesClassName: {{ .Values.spec.storageSpec.volumeAttributesClassName }}
+      volumeAttributesClassName: {{ .Values.spec.storageSpec.volumeAttributesClassName | quote }}
       {{- end }}
     {{- if .Values.spec.storageSpec.logStorageSize }}
     - name: {{ .Values.spec.storageSpec.name }}{{template "starrockscluster.cn.log.suffix" . }}
@@ -145,7 +145,7 @@ spec:
       {{- end }}
       mountPath: {{template "starrockscluster.cn.log.path" . }}
       {{- if .Values.spec.storageSpec.logVolumeAttributesClassName }}
-      volumeAttributesClassName: {{ .Values.spec.storageSpec.logVolumeAttributesClassName }}
+      volumeAttributesClassName: {{ .Values.spec.storageSpec.logVolumeAttributesClassName | quote }}
       {{- end }}
     {{- end }}
     {{- end }}
