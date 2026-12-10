@@ -145,7 +145,11 @@ func (be *BeController) SyncCluster(ctx context.Context, src *srapi.StarRocksClu
 		return err
 	}
 
-	return err
+	if err = k8sutils.PatchPVCVolumeAttributesClass(ctx, be.Client, &st, beSpec.StorageVolumes); err != nil {
+		logger.Error(err, "set PVC volumeAttributesClassName failed, retrying on the next reconcile")
+	}
+
+	return nil
 }
 
 // UpdateClusterStatus update the all resource status about be.

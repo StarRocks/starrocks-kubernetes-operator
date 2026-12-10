@@ -33,6 +33,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/discovery"
 	"k8s.io/client-go/rest"
@@ -396,6 +397,67 @@ func DeleteAutoscaler(ctx context.Context, k8sClient client.Client, namespace, n
 	}
 
 	return k8sClient.Delete(ctx, hpaObject)
+}
+
+// PatchPVCVolumeAttributesClass sets spec.volumeAttributesClassName on the PVCs a StatefulSet created from
+// its volumeClaimTemplates. The vendored k8s.io/api has no such field on PersistentVolumeClaimSpec, so the
+// PVCs are read as unstructured objects and changed with a merge patch. The API server accepts the field change
+// only on a bound claim, so an unbound claim waits for a later reconcile. A PVC that already has the class is
+// left alone, so a reconcile without changes sends no requests to the API server.
+func PatchPVCVolumeAttributesClass(ctx context.Context, k8sClient client.Client,
+	sts *appsv1.StatefulSet, storageVolumes []srapi.StorageVolume) error {
+	classByClaimPrefix := make(map[string]string)
+	for _, sv := range storageVolumes {
+		if sv.VolumeAttributesClassName != nil && *sv.VolumeAttributesClassName != "" {
+			classByClaimPrefix[sv.Name+"-"+sts.Name+"-"] = *sv.VolumeAttributesClassName
+		}
+	}
+	if len(classByClaimPrefix) == 0 {
+		return nil
+	}
+
+	pvcList := &unstructured.UnstructuredList{}
+	pvcList.SetGroupVersionKind(corev1.SchemeGroupVersion.WithKind("PersistentVolumeClaimList"))
+	listOptions := []client.ListOption{client.InNamespace(sts.Namespace)}
+	if sts.Spec.Selector != nil {
+		listOptions = append(listOptions, client.MatchingLabels(sts.Spec.Selector.MatchLabels))
+	}
+	if err := k8sClient.List(ctx, pvcList, listOptions...); err != nil {
+		return err
+	}
+
+	logger := logr.FromContextOrDiscard(ctx)
+	for i := range pvcList.Items {
+		pvc := &pvcList.Items[i]
+		class, ok := volumeAttributesClassForClaim(pvc.GetName(), classByClaimPrefix)
+		if !ok {
+			continue
+		}
+		phase, _, _ := unstructured.NestedString(pvc.Object, "status", "phase")
+		current, _, _ := unstructured.NestedString(pvc.Object, "spec", "volumeAttributesClassName")
+		if phase != string(corev1.ClaimBound) || current == class {
+			continue
+		}
+		patch, err := json.Marshal(map[string]any{"spec": map[string]string{"volumeAttributesClassName": class}})
+		if err != nil {
+			return err
+		}
+		if err := k8sClient.Patch(ctx, pvc, client.RawPatch(types.MergePatchType, patch)); err != nil {
+			return fmt.Errorf("set volumeAttributesClassName %q on PVC %s: %w", class, pvc.GetName(), err)
+		}
+		logger.Info("set PVC volumeAttributesClassName", "pvc", pvc.GetName(), "volumeAttributesClassName", class)
+	}
+	return nil
+}
+
+func volumeAttributesClassForClaim(claimName string, classByClaimPrefix map[string]string) (string, bool) {
+	for prefix, class := range classByClaimPrefix {
+		ordinal, found := strings.CutPrefix(claimName, prefix)
+		if found && ordinal != "" && strings.Trim(ordinal, "0123456789") == "" {
+			return class, true
+		}
+	}
+	return "", false
 }
 
 func PodIsReady(status *corev1.PodStatus) bool {

@@ -142,6 +142,10 @@ func (fc *FeController) SyncCluster(ctx context.Context, src *srapi.StarRocksClu
 		return err
 	}
 
+	if err = k8sutils.PatchPVCVolumeAttributesClass(ctx, fc.Client, &expectSts, feSpec.StorageVolumes); err != nil {
+		logger.Error(err, "set PVC volumeAttributesClassName failed, retrying on the next reconcile")
+	}
+
 	return nil
 }
 

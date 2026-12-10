@@ -38,6 +38,13 @@ rules:
 - apiGroups:
   - ""
   resources:
+  - persistentvolumeclaims
+  verbs:
+  - list
+  - patch
+- apiGroups:
+  - ""
+  resources:
   - endpoints
   - pods
   - secrets
