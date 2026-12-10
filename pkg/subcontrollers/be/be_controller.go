@@ -135,11 +135,6 @@ func (be *BeController) SyncCluster(ctx context.Context, src *srapi.StarRocksClu
 		return err
 	}
 
-	if err = k8sutils.PatchPVCVolumeAttributesClass(ctx, be.Client, &st, beSpec.StorageVolumes); err != nil {
-		logger.Error(err, "set PVC volumeAttributesClassName failed")
-		return err
-	}
-
 	if err = k8sutils.ApplyService(ctx, be.Client, internalService, rutils.ServiceDeepEqual); err != nil {
 		logger.Error(err, "apply internal service failed", "internalService", internalService)
 		return err
@@ -147,6 +142,11 @@ func (be *BeController) SyncCluster(ctx context.Context, src *srapi.StarRocksClu
 
 	if err = k8sutils.ApplyService(ctx, be.Client, &externalsvc, rutils.ServiceDeepEqual); err != nil {
 		logger.Error(err, "apply external service failed", "externalService", externalsvc)
+		return err
+	}
+
+	if err = k8sutils.PatchPVCVolumeAttributesClass(ctx, be.Client, &st, beSpec.StorageVolumes); err != nil {
+		logger.Error(err, "set PVC volumeAttributesClassName failed")
 		return err
 	}
 

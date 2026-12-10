@@ -193,11 +193,6 @@ func (cc *CnController) SyncCnSpec(ctx context.Context, object object.StarRocksO
 		return err
 	}
 
-	if err = k8sutils.PatchPVCVolumeAttributesClass(ctx, cc.k8sClient, &expectSTS, cnSpec.StorageVolumes); err != nil {
-		logger.Error(err, "set PVC volumeAttributesClassName failed")
-		return err
-	}
-
 	// build and deploy service
 	defaultLabels := load.Labels(object.SubResourcePrefixName, cnSpec)
 	externalsvc := rutils.BuildExternalService(object, cnSpec, cnConfig,
@@ -227,6 +222,11 @@ func (cc *CnController) SyncCnSpec(ctx context.Context, object object.StarRocksO
 	}
 	if err != nil {
 		logger.Error(err, "sync autoscaler failed")
+		return err
+	}
+
+	if err = k8sutils.PatchPVCVolumeAttributesClass(ctx, cc.k8sClient, &expectSTS, cnSpec.StorageVolumes); err != nil {
+		logger.Error(err, "set PVC volumeAttributesClassName failed")
 		return err
 	}
 

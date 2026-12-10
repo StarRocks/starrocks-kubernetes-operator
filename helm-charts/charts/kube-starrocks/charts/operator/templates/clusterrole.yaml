@@ -39,10 +39,8 @@ rules:
   resources:
   - persistentvolumeclaims
   verbs:
-  - get
   - list
   - patch
-  - watch
 - apiGroups:
   - ""
   resources:

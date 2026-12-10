@@ -131,11 +131,6 @@ func (fc *FeController) SyncCluster(ctx context.Context, src *srapi.StarRocksClu
 		return err
 	}
 
-	if err = k8sutils.PatchPVCVolumeAttributesClass(ctx, fc.Client, &expectSts, feSpec.StorageVolumes); err != nil {
-		logger.Error(err, "set PVC volumeAttributesClassName failed")
-		return err
-	}
-
 	if err = k8sutils.ApplyService(ctx, fc.Client, internalService, rutils.ServiceDeepEqual); err != nil {
 		logger.Error(err, "deploy search service failed", "internalService", internalService)
 		fc.Recorder.Event(src, corev1.EventTypeWarning, "DeployFeFailed", err.Error())
@@ -144,6 +139,11 @@ func (fc *FeController) SyncCluster(ctx context.Context, src *srapi.StarRocksClu
 
 	if err = k8sutils.ApplyService(ctx, fc.Client, &svc, rutils.ServiceDeepEqual); err != nil {
 		logger.Error(err, "deploy external service failed", "externalService", svc)
+		return err
+	}
+
+	if err = k8sutils.PatchPVCVolumeAttributesClass(ctx, fc.Client, &expectSts, feSpec.StorageVolumes); err != nil {
+		logger.Error(err, "set PVC volumeAttributesClassName failed")
 		return err
 	}
 
