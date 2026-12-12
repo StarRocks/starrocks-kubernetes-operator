@@ -27,11 +27,11 @@ by `kube-starrocks`, you should limit `each operator` to watch a specific namesp
 ```yaml
 operator:
   starrocksOperator:
-    watchNamespace: "your-namespace"
+    watchNamespaces: ["your-namespace"]
 ```
 
-> you can also add `--set operator.starrocksOperator.watchNamespace="your-namespace"` to the `helm` command which has
-> higher priority.
+> you can also add `--set operator.starrocksOperator.watchNamespaces="{your-namespace}"` to the `helm` command which
+> has higher priority. The deprecated `watchNamespace` field is still supported, but do not set both.
 
 So, the steps to deploy multiple StarRocks clusters by `kube-starrocks` are:
 
@@ -39,3 +39,17 @@ So, the steps to deploy multiple StarRocks clusters by `kube-starrocks` are:
    namespace.
 2. upgrade the first StarRocks cluster.
 3. install the second StarRocks cluster by the same `kube-starrocks` chart, and do not forget to specify the namespace.
+
+## Manage clusters in multiple namespaces with one operator
+
+One operator can also watch several namespaces. A Role and RoleBinding are created in each watched namespace instead
+of a ClusterRole and ClusterRoleBinding, so the operator does not need any cluster-scoped permission.
+
+```yaml
+operator:
+  starrocksOperator:
+    watchNamespaces: ["team-a", "team-b"]
+```
+
+> `watchNamespaces` also accepts a comma-separated string, e.g. `"team-a,team-b"`. It is passed to the operator as
+> `--namespace=team-a,team-b`.
