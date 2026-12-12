@@ -47,6 +47,13 @@ rules:
   - list
   - watch
 - apiGroups:
+  - ""
+  resources:
+  - events
+  verbs:
+  - create
+  - patch
+- apiGroups:
   - starrocks.com
   resources:
   - starrocksclusters
