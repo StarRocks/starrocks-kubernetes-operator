@@ -57,8 +57,8 @@ spec:
         args:
         - --leader-elect
         {{- toYaml .Values.starrocksOperator.log | nindent 8 }}
-        {{- if .Values.starrocksOperator.watchNamespace }}
-        - --namespace={{ .Values.starrocksOperator.watchNamespace }}
+        {{- with include "operator.watchNamespaces" . }}
+        - --namespace={{ . }}
         {{- end }}
         {{- if .Values.starrocksOperator.dnsDomainSuffix }}
         - --dns-domain-suffix={{ .Values.starrocksOperator.dnsDomainSuffix }}
