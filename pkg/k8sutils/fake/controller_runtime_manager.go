@@ -96,16 +96,21 @@ func WithWarehouseCRD() WithCRD {
 	}
 }
 
-func NewManager(env *envtest.Environment) ctrl.Manager {
+// NewManager starts env and creates a manager for it. opts can customize the manager options.
+func NewManager(env *envtest.Environment, opts ...func(*manager.Options)) ctrl.Manager {
 	_, err := env.Start()
 	if err != nil {
 		panic(err)
 	}
 
-	mgr, err := manager.New(env.Config, manager.Options{
+	options := manager.Options{
 		MetricsBindAddress: "0",
 		Scheme:             v1.Scheme,
-	})
+	}
+	for _, opt := range opts {
+		opt(&options)
+	}
+	mgr, err := manager.New(env.Config, options)
 	if err != nil {
 		panic(err)
 	}
