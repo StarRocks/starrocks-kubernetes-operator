@@ -1,5 +1,5 @@
 {{ if and .Values.starrocksOperator.enabled .Values.global.rbac.create }}
-{{- if .Values.starrocksOperator.watchNamespace | not }}
+{{- if include "operator.watchNamespaces" . | not }}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:

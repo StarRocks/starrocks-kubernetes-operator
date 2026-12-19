@@ -46,8 +46,8 @@ func main() {
 	flag.BoolVar(&_enableLeaderElection, "leader-elect", false,
 		"Enable leader election for controller manager. "+
 			"Enabling this will ensure there is only one active controller manager.")
-	flag.StringVar(&_namespace, "namespace", "", "if specified, "+
-		"restricts the manager's cache to watch objects in the desired namespace. Defaults to all namespaces.")
+	flag.StringVar(&_namespace, "namespace", "", "Comma-separated list of namespaces. If specified, "+
+		"restricts the manager's cache to watch objects in the desired namespaces. Defaults to all namespaces.")
 	flag.StringVar(&config.DNSDomainSuffix, "dns-domain-suffix", "cluster.local", "The suffix of the dns domain in k8s")
 	flag.BoolVar(&config.VolumeNameWithHash, "volume-name-with-hash", true, "Add a hash to the volume name")
 	flag.StringVar(&_denyList, "deny-list", "", "Comma-separated list of namespaces to exclude from reconciliation")
@@ -74,7 +74,7 @@ func main() {
 	srapi.Register()
 
 	duration := 2 * time.Minute
-	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
+	mgrOpts := ctrl.Options{
 		Scheme:                 srapi.Scheme,
 		MetricsBindAddress:     _metricsAddr,
 		Port:                   9443,
@@ -82,8 +82,11 @@ func main() {
 		HealthProbeBindAddress: _probeAddr,
 		LeaderElection:         _enableLeaderElection,
 		LeaderElectionID:       "c6c79638.starrocks.com",
-		Namespace:              _namespace,
-	})
+	}
+	watchNamespaces := controllers.ParseNamespaces(_namespace)
+	controllers.SetWatchNamespaces(&mgrOpts, watchNamespaces)
+	logger.Info("watch namespaces", "namespaces", watchNamespaces)
+	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), mgrOpts)
 	if err != nil {
 		logger.Error(err, "unable to start manager")
 		os.Exit(1)
@@ -95,7 +98,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := controllers.SetupWarehouseReconciler(mgr, _namespace, _denyList); err != nil {
+	if err := controllers.SetupWarehouseReconciler(mgr, _denyList); err != nil {
 		logger.Error(err, "unable to set up warehouse reconciler")
 		os.Exit(1)
 	}

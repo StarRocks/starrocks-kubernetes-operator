@@ -1,12 +1,13 @@
 {{- if and .Values.starrocksOperator.enabled .Values.global.rbac.create }}
-{{- if .Values.starrocksOperator.watchNamespace }}
+{{- range $namespace := include "operator.watchNamespaces" . | splitList "," | compact }}
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: {{ template "operator.name" . }}-operator
-  namespace: {{ template "operator.namespace" . }}
+  name: {{ template "operator.name" $ }}-operator
+  namespace: {{ $namespace }}
   labels:
-    app: {{ template "operator.name" . }}-operator
+    app: {{ template "operator.name" $ }}-operator
 rules:
 - apiGroups:
   - apps
@@ -45,6 +46,13 @@ rules:
   - get
   - list
   - watch
+- apiGroups:
+  - ""
+  resources:
+  - events
+  verbs:
+  - create
+  - patch
 - apiGroups:
   - starrocks.com
   resources:
