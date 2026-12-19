@@ -95,7 +95,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := controllers.SetupWarehouseReconciler(mgr, _namespace, _denyList); err != nil {
+	if err := controllers.SetupWarehouseReconciler(mgr, _denyList); err != nil {
 		logger.Error(err, "unable to set up warehouse reconciler")
 		os.Exit(1)
 	}
