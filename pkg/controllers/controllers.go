@@ -1,13 +1,11 @@
 package controllers
 
 import (
-	"context"
-
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	srapi "github.com/StarRocks/starrocks-kubernetes-operator/pkg/apis/starrocks/v1"
 	"github.com/StarRocks/starrocks-kubernetes-operator/pkg/predicates"
@@ -55,20 +53,15 @@ func (r *StarRocksClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Complete(r)
 }
 
-// SetupWarehouseReconciler
-// Why do we need a namespace parameter?
-//  1. Warehouse CRD is an optional feature, and user may not install it.
-//  2. We try to use list Warehouses operation to check if Warehouse CRD exists or not.
-//  3. By Default, It needs the cluster scope permission.
-func SetupWarehouseReconciler(mgr ctrl.Manager, namespace string, denyList string) error {
-	var listOpts []client.ListOption
-	if namespace != "" {
-		listOpts = append(listOpts, client.InNamespace(namespace))
-	}
-	// check StarRocksWarehouse CRD exists or not
-	if err := mgr.GetAPIReader().List(context.Background(), &srapi.StarRocksWarehouseList{}, listOpts...); err != nil {
+// SetupWarehouseReconciler sets up the StarRocksWarehouse controller if the StarRocksWarehouse CRD is installed.
+// Warehouse CRD is an optional feature, and user may not install it. Whether it exists is decided by the
+// RESTMapper, which relies on API discovery only. Unlike listing StarRocksWarehouses, this needs no RBAC
+// permission and does not depend on which namespaces the operator watches.
+func SetupWarehouseReconciler(mgr ctrl.Manager, denyList string) error {
+	gk := schema.GroupKind{Group: srapi.GroupVersion.Group, Kind: "StarRocksWarehouse"}
+	if _, err := mgr.GetRESTMapper().RESTMapping(gk, srapi.GroupVersion.Version); err != nil {
 		if meta.IsNoMatchError(err) {
-			// StarRocksWarehouse CRD is not found, skip StarRocksWarehouseReconciler
+			ctrl.Log.WithName("setup").Info("StarRocksWarehouse CRD is not installed, skip StarRocksWarehouseReconciler")
 			return nil
 		}
 		return err
