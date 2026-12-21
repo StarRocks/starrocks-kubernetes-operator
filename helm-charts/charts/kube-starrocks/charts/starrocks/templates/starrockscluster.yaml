@@ -960,6 +960,11 @@ spec:
     replicas: {{ .Values.starrocksFeProxySpec.replicas }}
     imagePullPolicy: {{ .Values.starrocksFeProxySpec.imagePullPolicy }}
     resolver: "{{ .Values.starrocksFeProxySpec.resolver }}"
+    {{- if .Values.starrocksFeProxySpec.nginxConfig }}
+    configMapInfo:
+      configMapName: {{ template "starrockscluster.feproxy.configmap.name" . }}
+      resolveKey: nginx.conf
+    {{- end }}
     {{- if .Values.starrocksFeProxySpec.resources }}
       {{- toYaml .Values.starrocksFeProxySpec.resources | nindent 4 }}
     {{- end }}

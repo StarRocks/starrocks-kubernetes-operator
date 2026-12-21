@@ -30,6 +30,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	srapi "github.com/StarRocks/starrocks-kubernetes-operator/pkg/apis/starrocks/v1"
+	"github.com/StarRocks/starrocks-kubernetes-operator/pkg/common/hash"
 	"github.com/StarRocks/starrocks-kubernetes-operator/pkg/common/log"
 	rutils "github.com/StarRocks/starrocks-kubernetes-operator/pkg/common/resource_utils"
 	"github.com/StarRocks/starrocks-kubernetes-operator/pkg/k8sutils"
@@ -94,13 +95,13 @@ func (controller *FeProxyController) SyncCluster(ctx context.Context, src *srapi
 		return err
 	}
 
-	err = controller.SyncConfigMap(ctx, src)
+	nginxConfig, err := controller.SyncConfigMap(ctx, src)
 	if err != nil {
 		logger.Error(err, "sync fe proxy configmap failed", "StarRocksCluster", src)
 		return err
 	}
 
-	podTemplate := controller.buildPodTemplate(src)
+	podTemplate := controller.buildPodTemplate(src, nginxConfig)
 	expectDeployment := deployment.MakeDeployment(src, feProxySpec, podTemplate)
 	err = k8sutils.ApplyDeployment(ctx, controller.k8sClient, expectDeployment)
 	if err != nil {
@@ -205,7 +206,7 @@ func (controller *FeProxyController) ClearCluster(ctx context.Context, src *srap
 	return nil
 }
 
-func (controller *FeProxyController) buildPodTemplate(src *srapi.StarRocksCluster) corev1.PodTemplateSpec {
+func (controller *FeProxyController) buildPodTemplate(src *srapi.StarRocksCluster, nginxConfig string) corev1.PodTemplateSpec {
 	feProxySpec := src.Spec.StarRocksFeProxySpec
 	vols, volumeMounts := pod.MountStorageVolumes(feProxySpec)
 
@@ -246,10 +247,17 @@ func (controller *FeProxyController) buildPodTemplate(src *srapi.StarRocksCluste
 		ReadOnlyRootFilesystem: func() *bool { b := false; return &b }(),
 	}
 
+	// nginx does not reload a changed ConfigMap, so roll the pods when a user template changes.
+	annotations := feProxySpec.GetAnnotations()
+	if feProxySpec.ConfigMapInfo.ConfigMapName != "" {
+		annotations = pod.Annotations(feProxySpec)
+		annotations[NginxConfigHashAnnotation] = hash.HashObject(nginxConfig)
+	}
+
 	podSpec := pod.Spec(feProxySpec, container, vols)
 	return corev1.PodTemplateSpec{
 		ObjectMeta: metav1.ObjectMeta{
-			Annotations: feProxySpec.GetAnnotations(),
+			Annotations: annotations,
 			Labels:      pod.Labels(src.Name, feProxySpec),
 		},
 		Spec: podSpec,
