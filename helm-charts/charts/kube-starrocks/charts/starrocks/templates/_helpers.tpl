@@ -46,6 +46,10 @@ starrockscluster
 {{- print (include "starrockscluster.fe.name" .) "-cm" }}
 {{- end }}
 
+{{- define "starrockscluster.feproxy.configmap.name" -}}
+{{- print (include "starrockscluster.name" .) "-fe-proxy-nginx-cm" }}
+{{- end }}
+
 {{- define "starrockscluster.cn.configmap.name" -}}
 {{- print (include "starrockscluster.cn.name" .) "-cm" }}
 {{- end }}

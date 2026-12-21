@@ -75,3 +75,80 @@ for more details about how to configure `starRocksFeProxySpec`.
 
 If you install StarRocks with StarRocksCluster CR yaml, please see
 [deploy_a_starrocks_cluster_with_fe_proxy.md](../examples/starrocks/deploy_a_starrocks_cluster_with_fe_proxy.yaml)
+
+## Customize the Fe Proxy nginx.conf
+
+By default the operator generates the FE proxy `nginx.conf` itself. To change
+it, for example to raise `worker_connections` or to move the request body
+buffer to a volume, put your own `nginx.conf` in a ConfigMap and reference it
+with `configMapInfo`. `resolveKey` defaults to `nginx.conf`.
+
+The operator renders the content as a [Go template](https://pkg.go.dev/text/template)
+and writes the result into the ConfigMap it mounts at `/etc/nginx`, so the
+template can use the values the operator would otherwise fill in:
+
+| Field                      | Value                                                              |
+|----------------------------|--------------------------------------------------------------------|
+| `{{ .Resolver }}`          | `resolver`, or `kube-dns.kube-system.<service domain>` when empty  |
+| `{{ .FeServiceURL }}`      | `http://<cluster>-fe-service.<namespace>.<service domain>:<http port>` |
+| `{{ .FeSearchServiceName }}` | `<cluster>-fe-search`, used to tell a redirect to an FE from one to a BE/CN |
+
+Start from `DefaultNginxConfigTemplate` in
+[feproxy_configmap.go](../pkg/subcontrollers/feproxy/feproxy_configmap.go).
+Keep listening on 8080 and keep the `/nginx/health` location, which the
+liveness and readiness probes call. The FE proxy pods are rolled whenever the
+rendered config changes. A missing ConfigMap or key, or a template that does not
+render, fails the reconcile instead of falling back to the default.
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fe-proxy-nginx
+data:
+  nginx.conf: |
+    pid   /tmp/nginx.pid;
+    worker_processes 4;
+    events {
+      worker_connections 4096;
+    }
+    http {
+      client_max_body_size 0;
+      client_body_temp_path /data/client_temp;
+      ...
+      server {
+        listen 8080;
+        resolver {{ .Resolver }} valid=10s;
+        ...
+        location /api/transaction/load {
+          set $fe_service "{{ .FeServiceURL }}";
+          ...
+        }
+        location @handle_redirect {
+          if ($upstream_http_location ~ "{{ .FeSearchServiceName }}") {
+            rewrite ^ /_redirect_to_fe last;
+          }
+          ...
+        }
+      }
+    }
+---
+apiVersion: starrocks.com/v1
+kind: StarRocksCluster
+metadata:
+  name: a-starrocks-with-fe-proxy
+spec:
+  ...
+  starRocksFeProxySpec:
+    configMapInfo:
+      configMapName: fe-proxy-nginx
+      resolveKey: nginx.conf
+    storageVolumes:
+      - name: client-body
+        storageClassName: emptyDir
+        mountPath: /data
+```
+
+With the `kube-starrocks` Helm chart, set `starrocks.starrocksFeProxySpec.nginxConfig`
+to the template instead. The chart creates the ConfigMap and sets
+`configMapInfo` for you.

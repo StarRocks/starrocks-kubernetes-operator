@@ -48,3 +48,19 @@ data:
   {{ template "starrockscluster.entrypoint.script.name" .}}: |
     {{- .Values.starrocksCnSpec.entrypoint.script | nindent 4 }}
 {{- end }}
+
+---
+
+{{- if and .Values.starrocksFeProxySpec.enabled .Values.starrocksFeProxySpec.nginxConfig }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ template "starrockscluster.feproxy.configmap.name" . }}
+  namespace: {{ template "starrockscluster.namespace" . }}
+  labels:
+    cluster: {{ template "starrockscluster.name" . }}
+    app: "fe-proxy"
+data:
+  nginx.conf: |
+    {{- .Values.starrocksFeProxySpec.nginxConfig | nindent 4 }}
+{{- end }}
